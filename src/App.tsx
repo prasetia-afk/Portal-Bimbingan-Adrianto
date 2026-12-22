@@ -67,7 +67,7 @@ import type {
   WeeklyLogRecord,
   WeeklyLogStatus,
 } from './types/agribusiness';
-import { PRIMARY_ADMIN_EMAIL, normalizeEmail } from './utils/auth';
+import { PRIMARY_ADMIN_EMAIL, normalizeEmail } from './utils/adminRoles';
 import { clampPercent } from './utils/rubric';
 import { filterStudentRecords } from './utils/studentMatch';
 import { ErrorBoundary } from './components/ErrorBoundary';

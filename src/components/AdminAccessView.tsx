@@ -12,7 +12,7 @@ import type {
   AppAdminConfig,
   StudentSubmissionRecord,
 } from '../types/agribusiness';
-import { isValidEmailFormat, normalizeEmail } from '../utils/auth';
+import { isValidEmailFormat, normalizeEmail } from '../utils/adminRoles';
 
 interface AdminAccessViewProps {
   adminConfig: AppAdminConfig;

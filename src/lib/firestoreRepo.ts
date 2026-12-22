@@ -19,7 +19,7 @@ import {
   PRIMARY_ADMIN_EMAIL,
   normalizeEmail,
   sanitizeBackupAdminList,
-} from '../utils/auth';
+} from '../utils/adminRoles';
 import type {
   AnnouncementRecord,
   AppAdminConfig,

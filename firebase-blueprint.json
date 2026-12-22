@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "AppAdminConfig": {
+      "title": "AppAdminConfig",
+      "description": "Configuration document listing the primary admin email and backup admin Google emails.",
+      "type": "object",
+      "properties": {
+        "primaryAdminEmail": { "type": "string", "maxLength": 160 },
+        "backupAdminEmails": { "type": "array", "maxItems": 20 },
+        "updatedBy": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["primaryAdminEmail", "backupAdminEmails", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Supervised agribusiness thesis student tracked by the advisor.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentEmail": { "type": "string", "maxLength": 160 },
+        "registeredBy": { "type": "string", "enum": ["admin", "student"] },
+        "nim": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "concentration": { "type": "string", "enum": ["Agribisnis", "Ekonomi Pertanian"] },
+        "stage": {
+          "type": "string",
+          "enum": ["Proposal", "Turun Lapang", "Olah Data", "Draft Bab IV-V", "Siap Sidang", "Pascasidang"]
+        },
+        "thesisTitle": { "type": "string", "maxLength": 320 },
+        "analysisCluster": { "type": "string", "maxLength": 100 },
+        "researchMethod": { "type": "string", "maxLength": 120 },
+        "progressPercent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "readinessScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "readinessStatus": {
+          "type": "string",
+          "enum": ["Layak Seminar / Sidang", "Revisi Minor", "Revisi Mayor", "Belum Layak / Rombak"]
+        },
+        "lastCheckInDate": { "type": "string", "maxLength": 32 },
+        "nextTarget": { "type": "string", "maxLength": 240 },
+        "daysSinceCheckIn": { "type": "number", "minimum": 0, "maximum": 365 },
+        "latestSubmissionName": { "type": "string", "maxLength": 200 },
+        "latestSubmissionAt": { "type": "string", "format": "date-time" },
+        "defenseAccessStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
+        "defenseRequestNote": { "type": "string", "maxLength": 600 },
+        "defenseEvidenceName": { "type": "string", "maxLength": 200 },
+        "defenseEvidenceType": { "type": "string", "maxLength": 40 },
+        "defenseEvidenceSize": { "type": "number", "minimum": 0 },
+        "defenseEvidenceText": { "type": "string", "maxLength": 20000 },
+        "defenseEvidenceUrl": { "type": "string", "maxLength": 500 },
+        "defenseRequestedAt": { "type": "string", "format": "date-time" },
+        "defenseReviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "nim", "name", "concentration", "stage", "thesisTitle", "progressPercent", "readinessScore", "readinessStatus", "createdAt", "updatedAt"]
+    },
+    "StudentSubmission": {
+      "title": "StudentSubmission",
+      "description": "DOC/DOCX/PDF thesis draft uploaded by a student for lecturer evaluation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentEmail": { "type": "string", "maxLength": 160 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "nim": { "type": "string", "maxLength": 40 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileType": { "type": "string", "maxLength": 40 },
+        "fileSize": { "type": "number", "minimum": 0 },
+        "stageLabel": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "extractedText": { "type": "string", "maxLength": 40000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "studentUid", "fileName", "stageLabel", "extractedText", "createdAt"]
+    },
+    "StudentSurveySubmission": {
+      "title": "StudentSurveySubmission",
+      "description": "Student-uploaded survey CSV/TSV dataset and questionnaire attachment with deterministic integrity summary (zero AI).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentEmail": { "type": "string", "maxLength": 160 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "nim": { "type": "string", "maxLength": 40 },
+        "datasetLabel": { "type": "string", "maxLength": 160 },
+        "commodity": { "type": "string", "maxLength": 60 },
+        "analysisSoftware": { "type": "string", "maxLength": 60 },
+        "csvFileName": { "type": "string", "maxLength": 200 },
+        "csvFileSize": { "type": "number", "minimum": 0 },
+        "rawCsv": { "type": "string", "maxLength": 40000 },
+        "questionnaireFileName": { "type": "string", "maxLength": 200 },
+        "questionnaireFileType": { "type": "string", "maxLength": 40 },
+        "questionnaireFileSize": { "type": "number", "minimum": 0 },
+        "questionnaireText": { "type": "string", "maxLength": 25000 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "rowCount": { "type": "number", "minimum": 0 },
+        "anomalyCount": { "type": "number", "minimum": 0 },
+        "riskLevel": { "type": "string", "enum": ["Rendah", "Sedang", "Tinggi"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "studentUid", "datasetLabel", "commodity", "createdAt"]
+    },
+    "PublishedAudit": {
+      "title": "PublishedAudit",
+      "description": "Sanitized evaluation report published by an admin directly to the student dashboard.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentEmail": { "type": "string", "maxLength": 160 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "nim": { "type": "string", "maxLength": 40 },
+        "stageLabel": { "type": "string", "maxLength": 60 },
+        "totalScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "verdict": {
+          "type": "string",
+          "enum": ["Layak Seminar / Sidang", "Revisi Minor", "Revisi Mayor", "Belum Layak / Rombak"]
+        },
+        "dimensionScores": { "type": "object" },
+        "summary": { "type": "string", "maxLength": 2500 },
+        "alignmentMatrix": { "type": "array" },
+        "majorRevisions": { "type": "array" },
+        "minorRevisions": { "type": "array" },
+        "socraticQuestions": { "type": "array" },
+        "feedbackSheetText": { "type": "string", "maxLength": 12000 },
+        "sentByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "stageLabel", "totalScore", "verdict", "feedbackSheetText", "createdAt"]
+    },
+    "StudentDefenseLog": {
+      "title": "StudentDefenseLog",
+      "description": "Self-practice defense simulation log recorded by a student without AI features.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentEmail": { "type": "string", "maxLength": 160 },
+        "level": { "type": "string", "enum": ["Konsep Dasar", "Celah Metodologi", "Verifikasi Lapangan"] },
+        "focusArea": { "type": "string", "maxLength": 120 },
+        "question": { "type": "string", "maxLength": 800 },
+        "studentAnswer": { "type": "string", "maxLength": 3000 },
+        "selfConfidence": { "type": "string", "enum": ["Siap", "Cukup", "Perlu Latihan"] },
+        "evidenceFileName": { "type": "string", "maxLength": 200 },
+        "evidenceFileType": { "type": "string", "maxLength": 40 },
+        "evidenceFileSize": { "type": "number", "minimum": 0 },
+        "evidenceExtractedText": { "type": "string", "maxLength": 20000 },
+        "evidenceUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "studentUid", "level", "question", "studentAnswer", "selfConfidence", "createdAt"]
+    },
+    "WeeklyLog": {
+      "title": "WeeklyLog",
+      "description": "Weekly thesis supervision check-in record for a student.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "weekNumber": { "type": "number", "minimum": 1, "maximum": 52 },
+        "logDate": { "type": "string", "maxLength": 32 },
+        "milestone": { "type": "string", "maxLength": 160 },
+        "progressDelta": { "type": "number", "minimum": -50, "maximum": 50 },
+        "blocker": { "type": "string", "maxLength": 400 },
+        "advisorNote": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["On Track", "Perlu Perhatian", "Terlambat"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "weekNumber", "logDate", "milestone", "progressDelta", "status", "createdAt"]
+    },
+    "ThesisAudit": {
+      "title": "ThesisAudit",
+      "description": "Saved 100-point rubric evaluation and AI methodological audit for a thesis draft.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "stageLabel": { "type": "string", "maxLength": 60 },
+        "totalScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "verdict": {
+          "type": "string",
+          "enum": ["Layak Seminar / Sidang", "Revisi Minor", "Revisi Mayor", "Belum Layak / Rombak"]
+        },
+        "dimensionScores": { "type": "object" },
+        "summary": { "type": "string", "maxLength": 2500 },
+        "majorRevisions": { "type": "array" },
+        "minorRevisions": { "type": "array" },
+        "socraticQuestions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "totalScore", "verdict", "summary", "createdAt"]
+    },
+    "DefenseSession": {
+      "title": "DefenseSession",
+      "description": "Admin-run thesis defense simulation session with AI readiness evaluation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "level": { "type": "string", "enum": ["Konsep Dasar", "Celah Metodologi", "Verifikasi Lapangan"] },
+        "question": { "type": "string", "maxLength": 800 },
+        "studentAnswer": { "type": "string", "maxLength": 2500 },
+        "aiScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "aiFeedback": { "type": "string", "maxLength": 2000 },
+        "readinessVerdict": { "type": "string", "enum": ["Sangat Siap", "Siap dengan Catatan", "Perlu Latihan Ulang"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentId", "level", "question", "studentAnswer", "aiScore", "createdAt"]
+    },
+    "ManuscriptReview": {
+      "title": "ManuscriptReview",
+      "description": "Peer-review critique of the lecturer's research manuscript.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 280 },
+        "targetJournal": { "type": "string", "maxLength": 320 },
+        "mode": { "type": "string", "enum": ["Reviewer #2", "Developmental Editor"] },
+        "decision": { "type": "string", "maxLength": 60 },
+        "reportMarkdown": { "type": "string", "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "mode", "decision", "reportMarkdown", "createdAt"]
+    },
+    "SparringSession": {
+      "title": "SparringSession",
+      "description": "Dialectical academic sparring discussion thread saved by the lecturer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "topic": { "type": "string", "maxLength": 240 },
+        "lens": { "type": "string", "maxLength": 160 },
+        "userThesis": { "type": "string", "maxLength": 2500 },
+        "professorResponse": { "type": "string", "maxLength": 6000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "topic", "userThesis", "professorResponse", "createdAt"]
+    },
+    "ForensicReport": {
+      "title": "ForensicReport",
+      "description": "Anonymized summary of a field survey data forensics audit.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "datasetLabel": { "type": "string", "maxLength": 160 },
+        "commodity": { "type": "string", "maxLength": 80 },
+        "rowCount": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "riskLevel": { "type": "string", "enum": ["Rendah", "Sedang", "Tinggi"] },
+        "anomalyCount": { "type": "number", "minimum": 0 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "datasetLabel", "commodity", "rowCount", "riskLevel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/appConfig/{docId}": {
+      "schema": { "$ref": "#/entities/AppAdminConfig" },
+      "description": "Role-based admin whitelist (admins document)."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Supervised students (admin + student-linked profile)."
+    },
+    "/studentSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/StudentSubmission" },
+      "description": "DOC/DOCX/PDF thesis submissions sent by students."
+    },
+    "/studentSurveySubmissions/{surveyId}": {
+      "schema": { "$ref": "#/entities/StudentSurveySubmission" },
+      "description": "Student survey CSV/TSV datasets and questionnaire attachments (zero AI)."
+    },
+    "/publishedAudits/{auditId}": {
+      "schema": { "$ref": "#/entities/PublishedAudit" },
+      "description": "Lecturer-published thesis evaluations visible to students."
+    },
+    "/studentDefenseLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StudentDefenseLog" },
+      "description": "Student self-practice defense simulation logs (zero AI)."
+    },
+    "/weeklyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WeeklyLog" },
+      "description": "Weekly supervision check-in logs (admin only)."
+    },
+    "/thesisAudits/{auditId}": {
+      "schema": { "$ref": "#/entities/ThesisAudit" },
+      "description": "Saved thesis rubric audits (admin only)."
+    },
+    "/defenseSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/DefenseSession" },
+      "description": "Admin AI defense simulation sessions (admin only)."
+    },
+    "/manuscriptReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ManuscriptReview" },
+      "description": "Manuscript peer-reviews (admin only)."
+    },
+    "/sparringSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SparringSession" },
+      "description": "Dialectical academic sparring sessions (admin only)."
+    },
+    "/forensicReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ForensicReport" },
+      "description": "Field survey forensic audit summaries (admin only)."
+    }
+  }
+}

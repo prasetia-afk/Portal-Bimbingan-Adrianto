@@ -1,0 +1,6 @@
+{
+  "name": "AgriProf Co-Pilot",
+  "description": "Asisten dosen pribadi setara profesor untuk prodi Agribisnis & Ekonomi Pertanian: audit skripsi berbasis rubrik 100 poin, review manuskrip Q1/Q2 & Sinta 1-2, pelacakan progres mingguan, simulasi sidang, evaluasi kesiapan AI, diskusi ilmiah dialektis, dan forensik data lapangan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

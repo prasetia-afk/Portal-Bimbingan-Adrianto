@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn()
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified() && userEmail() == 'pebriadriaantoprasetia@mail.ugm.ac.id';
+    }
+
+    function isBackupAdmin() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/appConfig/admins)
+        && ('backupAdminEmails' in get(/databases/$(database)/documents/appConfig/admins).data)
+        && (userEmail() in get(/databases/$(database)/documents/appConfig/admins).data.backupAdminEmails);
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || isBackupAdmin();
+    }
+
+    function validStr(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    // 1. Admin configuration (strictly private to admins so backup emails never leak)
+    match /appConfig/{docId} {
+      allow get: if docId == 'admins' && isAdmin();
+      allow list: if false;
+      allow create, update: if docId == 'admins'
+        && isAdmin()
+        && request.resource.data.primaryAdminEmail == 'pebriadriaantoprasetia@mail.ugm.ac.id'
+        && request.resource.data.backupAdminEmails is list
+        && request.resource.data.backupAdminEmails.size() <= 20;
+      allow delete: if false;
+    }
+
+    // 2. Supervised students (Admin full access; Student can self-register & read/link own profile)
+    match /students/{studentId} {
+      allow read: if isAdmin() || (
+        isVerified() && (
+          resource.data.studentUid == request.auth.uid ||
+          (resource.data.studentEmail is string && resource.data.studentEmail.lower() == userEmail())
+        )
+      );
+
+      allow create: if (
+        isAdmin() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        validStr(request.resource.data.nim, 40) &&
+        validStr(request.resource.data.name, 120) &&
+        validStr(request.resource.data.thesisTitle, 320) &&
+        validStr(request.resource.data.analysisCluster, 100)
+      ) || (
+        isVerified() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.studentUid == request.auth.uid &&
+        request.resource.data.studentEmail is string &&
+        request.resource.data.studentEmail.lower() == userEmail() &&
+        request.resource.data.registeredBy == 'student' &&
+        validStr(request.resource.data.nim, 40) &&
+        validStr(request.resource.data.name, 120) &&
+        validStr(request.resource.data.thesisTitle, 320) &&
+        validStr(request.resource.data.analysisCluster, 100) &&
+        request.resource.data.progressPercent is number &&
+        request.resource.data.progressPercent >= 0 &&
+        request.resource.data.progressPercent <= 100
+      );
+
+      allow update: if isAdmin() || (
+        isVerified() &&
+        (
+          resource.data.studentUid == request.auth.uid ||
+          (resource.data.studentEmail is string && resource.data.studentEmail.lower() == userEmail())
+        ) &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.readinessScore == resource.data.readinessScore &&
+        request.resource.data.readinessStatus == resource.data.readinessStatus &&
+        request.resource.data.progressPercent == resource.data.progressPercent &&
+        validStr(request.resource.data.nim, 40) &&
+        validStr(request.resource.data.name, 120) &&
+        validStr(request.resource.data.thesisTitle, 320) &&
+        validStr(request.resource.data.analysisCluster, 100) &&
+        validStr(request.resource.data.researchMethod, 120) &&
+        validStr(request.resource.data.nextTarget, 240) &&
+        (!('defenseRequestNote' in request.resource.data) || validStr(request.resource.data.defenseRequestNote, 600)) &&
+        (!('defenseEvidenceName' in request.resource.data) || validStr(request.resource.data.defenseEvidenceName, 200)) &&
+        (!('defenseEvidenceType' in request.resource.data) || validStr(request.resource.data.defenseEvidenceType, 40)) &&
+        (!('defenseEvidenceSize' in request.resource.data) || request.resource.data.defenseEvidenceSize is number) &&
+        (!('defenseEvidenceText' in request.resource.data) || validStr(request.resource.data.defenseEvidenceText, 20000)) &&
+        (!('defenseEvidenceUrl' in request.resource.data) || validStr(request.resource.data.defenseEvidenceUrl, 500)) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['defenseAccessStatus']) ||
+          request.resource.data.defenseAccessStatus == 'pending'
+        ) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'studentUid',
+          'name',
+          'nim',
+          'concentration',
+          'stage',
+          'thesisTitle',
+          'analysisCluster',
+          'researchMethod',
+          'nextTarget',
+          'latestSubmissionName',
+          'latestSubmissionAt',
+          'lastCheckInDate',
+          'daysSinceCheckIn',
+          'defenseAccessStatus',
+          'defenseRequestNote',
+          'defenseEvidenceName',
+          'defenseEvidenceType',
+          'defenseEvidenceSize',
+          'defenseEvidenceText',
+          'defenseEvidenceUrl',
+          'defenseRequestedAt',
+          'updatedAt'
+        ])
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 3. Student thesis submissions (Student creates immutable submission; Admin reads/deletes)
+    match /studentSubmissions/{submissionId} {
+      allow read: if isAdmin() || (
+        isVerified() && resource.data.studentUid == request.auth.uid
+      );
+      allow create: if isVerified() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.studentUid == request.auth.uid &&
+        request.resource.data.studentEmail is string &&
+        request.resource.data.studentEmail.lower() == userEmail() &&
+        validStr(request.resource.data.fileName, 200) &&
+        validStr(request.resource.data.extractedText, 40000) &&
+        validStr(request.resource.data.notes, 1000);
+      allow update, delete: if isAdmin();
+    }
+
+    // 3b. Student survey data & questionnaire submissions (Student creates/reads own; Admin reads/deletes)
+    match /studentSurveySubmissions/{surveyId} {
+      allow read: if isAdmin() || (
+        isVerified() && resource.data.studentUid == request.auth.uid
+      );
+      allow create: if isVerified() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.studentUid == request.auth.uid &&
+        request.resource.data.studentEmail is string &&
+        request.resource.data.studentEmail.lower() == userEmail() &&
+        validStr(request.resource.data.datasetLabel, 160) &&
+        validStr(request.resource.data.commodity, 60) &&
+        validStr(request.resource.data.rawCsv, 40000) &&
+        validStr(request.resource.data.questionnaireText, 25000) &&
+        validStr(request.resource.data.notes, 1000);
+      allow update, delete: if isAdmin();
+    }
+
+    // 4. Published evaluations (Admin writes; targeted Student reads)
+    match /publishedAudits/{auditId} {
+      allow read: if isAdmin() || (
+        isVerified() && (
+          resource.data.studentUid == request.auth.uid ||
+          (resource.data.studentEmail is string && resource.data.studentEmail.lower() == userEmail())
+        )
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 5. Student self-practice defense logs (Student owns; Admin can read)
+    match /studentDefenseLogs/{logId} {
+      allow read: if isAdmin() || (
+        isVerified() && resource.data.studentUid == request.auth.uid
+      );
+      allow create: if isVerified() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.studentUid == request.auth.uid &&
+        request.resource.data.studentEmail is string &&
+        request.resource.data.studentEmail.lower() == userEmail() &&
+        validStr(request.resource.data.question, 800) &&
+        validStr(request.resource.data.studentAnswer, 3000) &&
+        (!('evidenceFileName' in request.resource.data) || validStr(request.resource.data.evidenceFileName, 200)) &&
+        (!('evidenceFileType' in request.resource.data) || validStr(request.resource.data.evidenceFileType, 40)) &&
+        (!('evidenceFileSize' in request.resource.data) || request.resource.data.evidenceFileSize is number) &&
+        (!('evidenceExtractedText' in request.resource.data) || validStr(request.resource.data.evidenceExtractedText, 20000)) &&
+        (!('evidenceUrl' in request.resource.data) || validStr(request.resource.data.evidenceUrl, 500));
+      allow update, delete: if isAdmin();
+    }
+
+    // 6. Admin-only AI and supervision collections
+    match /weeklyLogs/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /thesisAudits/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /defenseSessions/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /manuscriptReviews/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /sparringSessions/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /forensicReports/{docId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

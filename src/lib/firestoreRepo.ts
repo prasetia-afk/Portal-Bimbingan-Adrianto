@@ -21,6 +21,7 @@ import {
   sanitizeBackupAdminList,
 } from '../utils/auth';
 import type {
+  AnnouncementRecord,
   AppAdminConfig,
   DefenseAccessStatus,
   DefenseSessionRecord,
@@ -198,6 +199,34 @@ function mapSurveySubmissionDoc(
   };
 }
 
+function mapAnnouncementDoc(id: string, data: Record<string, unknown>): AnnouncementRecord {
+  const category =
+    data.category === 'Jadwal Bimbingan' ||
+    data.category === 'Tenggat Revisi' ||
+    data.category === 'Seminar / Sidang'
+      ? data.category
+      : 'Umum';
+  const priority =
+    data.priority === 'Penting' || data.priority === 'Mendesak' ? data.priority : 'Normal';
+  return {
+    id,
+    ownerId: String(data.ownerId ?? ''),
+    title: String(data.title ?? ''),
+    body: String(data.body ?? ''),
+    category,
+    priority,
+    targetAudience: data.targetAudience === 'student' ? 'student' : 'all',
+    targetStudentId: data.targetStudentId ? String(data.targetStudentId) : undefined,
+    targetStudentUid: data.targetStudentUid ? String(data.targetStudentUid) : undefined,
+    targetStudentEmail: data.targetStudentEmail
+      ? normalizeEmail(String(data.targetStudentEmail))
+      : undefined,
+    targetStudentName: data.targetStudentName ? String(data.targetStudentName) : undefined,
+    createdByEmail: normalizeEmail(String(data.createdByEmail ?? '')),
+    createdAtIso: toIso(data.createdAt),
+  };
+}
+
 /**
  * Checks whether the signed-in Google account is authorized as primary/backup admin.
  * Firestore rules restrict reading `appConfig/admins` to verified admins only,
@@ -286,6 +315,7 @@ export async function fetchAdminWorkspace(uid: string) {
     publishedAuditsSnap,
     studentDefenseLogsSnap,
     surveySubmissionsSnap,
+    announcementsSnap,
   ] = await Promise.all([
     getDocs(query(collection(db, 'students'), limit(100))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'students')
@@ -319,6 +349,9 @@ export async function fetchAdminWorkspace(uid: string) {
     ),
     getDocs(query(collection(db, 'studentSurveySubmissions'), limit(100))).catch((err) =>
       handleFirestoreError(err, OperationType.LIST, 'studentSurveySubmissions')
+    ),
+    getDocs(query(collection(db, 'announcements'), limit(100))).catch((err) =>
+      handleFirestoreError(err, OperationType.LIST, 'announcements')
     ),
   ]);
 
@@ -459,6 +492,10 @@ export async function fetchAdminWorkspace(uid: string) {
     .map((d) => mapSurveySubmissionDoc(d.id, d.data()))
     .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
 
+  const announcements = announcementsSnap.docs
+    .map((d) => mapAnnouncementDoc(d.id, d.data()))
+    .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+
   return {
     students,
     weeklyLogs,
@@ -471,6 +508,7 @@ export async function fetchAdminWorkspace(uid: string) {
     publishedAudits,
     studentDefenseLogs,
     studentSurveySubmissions,
+    announcements,
   };
 }
 
@@ -1102,3 +1140,111 @@ export async function deleteStudentDefenseLogCloud(id: string) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+export async function saveAnnouncementCloud(announcement: AnnouncementRecord) {
+  const path = `announcements/${announcement.id}`;
+  try {
+    await setDoc(doc(db, 'announcements', announcement.id), {
+      ownerId: announcement.ownerId,
+      title: announcement.title.trim().slice(0, 160),
+      body: announcement.body.trim().slice(0, 3000),
+      category: announcement.category,
+      priority: announcement.priority,
+      targetAudience: announcement.targetAudience,
+      targetStudentId: (announcement.targetStudentId ?? '').slice(0, 128),
+      targetStudentUid: (announcement.targetStudentUid ?? '').slice(0, 128),
+      targetStudentEmail: normalizeEmail(announcement.targetStudentEmail ?? '').slice(0, 160),
+      targetStudentName: (announcement.targetStudentName ?? '').slice(0, 120),
+      createdByEmail: normalizeEmail(announcement.createdByEmail).slice(0, 160),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteAnnouncementCloud(id: string) {
+  const path = `announcements/${id}`;
+  try {
+    await deleteDoc(doc(db, 'announcements', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeAnnouncementsForStudent(
+  uid: string,
+  email: string | null | undefined,
+  onUpdate: (items: AnnouncementRecord[]) => void
+): () => void {
+  const cleanEmail = normalizeEmail(email);
+  const byAll = new Map<string, AnnouncementRecord>();
+  const byUid = new Map<string, AnnouncementRecord>();
+  const byEmail = new Map<string, AnnouncementRecord>();
+
+  const emit = () => {
+    const merged = new Map<string, AnnouncementRecord>();
+    for (const [k, v] of byAll) merged.set(k, v);
+    for (const [k, v] of byUid) merged.set(k, v);
+    for (const [k, v] of byEmail) merged.set(k, v);
+    const list = Array.from(merged.values()).sort((a, b) =>
+      b.createdAtIso.localeCompare(a.createdAtIso)
+    );
+    onUpdate(list);
+  };
+
+  const unsubs: Array<() => void> = [];
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'announcements'), where('targetAudience', '==', 'all'), limit(30)),
+      (snap) => {
+        byAll.clear();
+        for (const d of snap.docs) {
+          byAll.set(d.id, mapAnnouncementDoc(d.id, d.data()));
+        }
+        emit();
+      },
+      (err) => console.warn('Announcement listener (all) stopped:', err.message)
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'announcements'), where('targetStudentUid', '==', uid), limit(30)),
+      (snap) => {
+        byUid.clear();
+        for (const d of snap.docs) {
+          byUid.set(d.id, mapAnnouncementDoc(d.id, d.data()));
+        }
+        emit();
+      },
+      (err) => console.warn('Announcement listener (uid) stopped:', err.message)
+    )
+  );
+
+  if (cleanEmail) {
+    unsubs.push(
+      onSnapshot(
+        query(
+          collection(db, 'announcements'),
+          where('targetStudentEmail', '==', cleanEmail),
+          limit(30)
+        ),
+        (snap) => {
+          byEmail.clear();
+          for (const d of snap.docs) {
+            byEmail.set(d.id, mapAnnouncementDoc(d.id, d.data()));
+          }
+          emit();
+        },
+        (err) => console.warn('Announcement listener (email) stopped:', err.message)
+      )
+    );
+  }
+
+  return () => {
+    unsubs.forEach((fn) => fn());
+  };
+}
+

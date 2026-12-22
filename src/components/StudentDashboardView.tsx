@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Bell,
@@ -17,6 +17,7 @@ import {
   Link2,
   Lock,
   LogOut,
+  Megaphone,
   Paperclip,
   Pencil,
   ShieldAlert,
@@ -31,6 +32,9 @@ import {
 } from '../data/knowledgeBase';
 import {
   ANALYSIS_SOFTWARE_OPTIONS,
+  type AnnouncementPriority,
+  type AnnouncementRecord,
+  type AppTheme,
   type Concentration,
   type DefenseLevel,
   type ExtractedDocumentResult,
@@ -47,6 +51,7 @@ import { downloadAuditPdf, sanitizeExternalUrl } from '../utils/auditPdf';
 import { useStudentNotifications } from '../hooks/useStudentNotifications';
 import { DocumentUploadDropzone } from './DocumentUploadDropzone';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 interface DefenseEvidenceInput {
   fileName?: string;
@@ -74,6 +79,9 @@ interface StudentDashboardViewProps {
   surveySubmissions: StudentSurveySubmissionRecord[];
   publishedAudits: PublishedAuditRecord[];
   defenseLogs: StudentDefenseLogRecord[];
+  announcements: AnnouncementRecord[];
+  theme: AppTheme;
+  onSelectTheme: (theme: AppTheme) => void;
   onRegisterStudent: (payload: StudentProfilePayload) => Promise<void>;
   onUpdateProfile: (payload: StudentProfilePayload) => Promise<void>;
   onRequestDefenseAccess: (note: string, evidence?: DefenseEvidenceInput) => Promise<void>;
@@ -121,6 +129,20 @@ function verdictColorClass(verdict: string) {
   return 'text-[#B91C1C]';
 }
 
+function announcementPriorityClass(priority: AnnouncementPriority) {
+  if (priority === 'Mendesak') return 'text-[#B91C1C] font-semibold';
+  if (priority === 'Penting') return 'text-[#B45309] font-semibold';
+  return 'text-[#4D5B53]';
+}
+
+const SENSITIVE_DATA_EXAMPLES = [
+  'NIK, nomor KTP/KK, paspor, NPWP, atau foto kartu identitas pribadi.',
+  'Nomor HP pribadi, email pribadi, alamat rumah lengkap, atau titik koordinat persis responden.',
+  'Nomor rekening bank, slip gaji/tabungan asli, kata sandi, atau PIN.',
+  'Nama lengkap responden tanpa anonimisasi (ganti menjadi kode seperti R01, R02, dst.).',
+  'Dokumen rahasia instansi/perusahaan atau perjanjian NDA tanpa izin tertulis.',
+];
+
 function downloadTextFile(fileName: string, content: string, mime = 'text/plain;charset=utf-8;') {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -138,6 +160,9 @@ export function StudentDashboardView({
   surveySubmissions,
   publishedAudits,
   defenseLogs,
+  announcements,
+  theme,
+  onSelectTheme,
   onRegisterStudent,
   onUpdateProfile,
   onRequestDefenseAccess,
@@ -146,7 +171,7 @@ export function StudentDashboardView({
   onSaveDefenseLog,
   onSignOut,
 }: StudentDashboardViewProps) {
-  const [tab, setTab] = useState<'upload' | 'survey' | 'results' | 'defense'>('upload');
+  const [tab, setTab] = useState<'upload' | 'survey' | 'results' | 'defense' | 'announcements'>('upload');
 
   // Registration form
   const [name, setName] = useState(user.displayName ?? '');
@@ -247,6 +272,58 @@ export function StudentDashboardView({
     markAuditSeen,
     markAllSeen,
   } = useStudentNotifications(user.uid, publishedAudits);
+
+  // Announcement unread tracking & live arrival alert
+  const annStorageKey = `agriprof:seen-announcements:${user.uid}`;
+  const [seenAnnouncementIds, setSeenAnnouncementIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(annStorageKey);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [newAnnAlert, setNewAnnAlert] = useState<AnnouncementRecord | null>(null);
+  const annInitRef = useRef(false);
+  const prevAnnIdsRef = useRef<Set<string>>(new Set());
+
+  const unreadAnnouncementCount = useMemo(
+    () => announcements.filter((item) => !seenAnnouncementIds.includes(item.id)).length,
+    [announcements, seenAnnouncementIds]
+  );
+
+  function markAllAnnouncementsSeen() {
+    const allIds = announcements.map((a) => a.id);
+    setSeenAnnouncementIds(allIds);
+    try {
+      window.localStorage.setItem(annStorageKey, JSON.stringify(allIds));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  useEffect(() => {
+    const currentSet = new Set(announcements.map((a) => a.id));
+    if (!annInitRef.current) {
+      annInitRef.current = true;
+      prevAnnIdsRef.current = currentSet;
+      return;
+    }
+    const fresh = announcements.find((a) => !prevAnnIdsRef.current.has(a.id));
+    prevAnnIdsRef.current = currentSet;
+    if (fresh) {
+      setNewAnnAlert(fresh);
+      if (notifEnabled && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification(`Pengumuman Baru: ${fresh.title}`, {
+            body: fresh.body.slice(0, 120),
+          });
+        } catch {
+          // Ignore environments disallowing direct Notification constructor
+        }
+      }
+    }
+  }, [announcements, notifEnabled]);
 
   const defenseAccessStatus = studentProfile?.defenseAccessStatus ?? 'none';
 
@@ -516,24 +593,117 @@ export function StudentDashboardView({
     }
   }
 
+  const isJurnal = theme === 'jurnal';
+  const isStudio = theme === 'studio';
+
+  const studentTabs: {
+    id: 'upload' | 'survey' | 'results' | 'defense' | 'announcements';
+    label: string;
+    shortLabel: string;
+    icon: typeof FileUp;
+    badge?: number;
+  }[] = [
+    { id: 'upload', label: 'Unggah Berkas', shortLabel: 'Unggah', icon: FileUp },
+    {
+      id: 'survey',
+      label: `Data & Kuesioner (${surveySubmissions.length})`,
+      shortLabel: 'Data',
+      icon: Database,
+    },
+    {
+      id: 'results',
+      label: `Hasil Pemeriksaan (${publishedAudits.length})`,
+      shortLabel: 'Hasil',
+      icon: ClipboardList,
+      badge: unreadCount,
+    },
+    {
+      id: 'defense',
+      label: 'Simulasi Sidang',
+      shortLabel: 'Sidang',
+      icon: defenseAccessStatus === 'approved' ? GraduationCap : Lock,
+    },
+    {
+      id: 'announcements',
+      label: `Pengumuman (${announcements.length})`,
+      shortLabel: 'Info',
+      icon: Megaphone,
+      badge: unreadAnnouncementCount,
+    },
+  ];
+
+  function handleSelectStudentTab(nextTab: 'upload' | 'survey' | 'results' | 'defense' | 'announcements') {
+    setTab(nextTab);
+    if (nextTab === 'results') markAllSeen();
+    if (nextTab === 'announcements') markAllAnnouncementsSeen();
+  }
+
   return (
     <div className="min-h-screen bg-[#F6F7F4] text-[#17211C] flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-[#DDE2DA] bg-[#143628] text-white print:hidden">
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="font-display text-base sm:text-lg font-semibold tracking-tight truncate">
-              Portal Mahasiswa Bimbingan
+      <header
+        className={`sticky top-0 z-30 border-b print:hidden ${
+          isJurnal
+            ? 'border-[#D6CFC2] bg-[#FBF8F2] text-[#181512]'
+            : 'border-[#DDE2DA] bg-[#143628] text-white'
+        }`}
+      >
+        <div
+          className={`mx-auto px-4 sm:px-8 flex items-center justify-between gap-3 ${
+            isJurnal ? 'max-w-[1180px] py-3.5' : isStudio ? 'max-w-[1400px] h-14' : 'max-w-6xl h-14'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/logo.png"
+              alt="Logo Portal Mahasiswa Bimbingan"
+              referrerPolicy="no-referrer"
+              className={`h-8 w-8 object-cover shrink-0 ${
+                isJurnal ? 'rounded-xs border border-[#B8AE9E]' : 'rounded-lg border border-white/20'
+              }`}
+            />
+            <div className="min-w-0">
+              <div
+                className={`font-display text-base sm:text-lg font-semibold tracking-tight truncate ${
+                  isJurnal ? 'sm:text-2xl text-[#181512]' : ''
+                }`}
+              >
+                {isJurnal ? (
+                  <>
+                    Portal <span className="text-[#7C2D12]">Mahasiswa</span> Bimbingan
+                  </>
+                ) : (
+                  'Portal Mahasiswa Bimbingan'
+                )}
+              </div>
+              {isJurnal && (
+                <p className="hidden sm:block text-[11px] text-[#6F6558]">
+                  Lembar Kerja & Evaluasi Tugas Akhir Agribisnis
+                </p>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden md:inline text-xs text-[#C2D1C8] truncate max-w-[200px]">
+            <span
+              className={`hidden md:inline text-xs truncate max-w-[190px] ${
+                isJurnal ? 'text-[#6F6558]' : 'text-[#C2D1C8]'
+              }`}
+            >
               {user.email}
             </span>
-            <PWAInstallButton variant="dark" />
+            <ThemeSwitcher
+              theme={theme}
+              onSelectTheme={onSelectTheme}
+              variant={isJurnal ? 'editorial' : 'dark'}
+            />
+            <PWAInstallButton variant={isJurnal ? 'light' : 'dark'} />
             <button
               type="button"
               onClick={onSignOut}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/25 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 sm:px-3 py-1.5 text-xs font-medium ${
+                isJurnal
+                  ? 'border-[#B8AE9E] text-[#181512] hover:bg-[#F2ECE1]'
+                  : 'border-white/25 text-white hover:bg-white/10'
+              }`}
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Keluar</span>
@@ -542,7 +712,11 @@ export function StudentDashboardView({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
+      <main
+        className={`flex-1 w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 ${
+          isStudio ? 'max-w-[1400px] pb-24 lg:pb-10' : isJurnal ? 'max-w-[1180px]' : 'max-w-6xl'
+        }`}
+      >
         {!studentProfile ? (
           <div className="max-w-2xl mx-auto rounded-xl border border-[#DDE2DA] bg-white overflow-hidden">
             <div className="border-b border-[#DDE2DA] px-5 sm:px-6 py-5 bg-[#FAFBFA]">
@@ -737,6 +911,37 @@ export function StudentDashboardView({
               </div>
             )}
 
+            {newAnnAlert && (
+              <div className="rounded-lg border border-[#143628]/30 bg-[#E8F0EB] px-4 py-3 text-xs text-[#143628] flex flex-wrap items-center justify-between gap-3 print:hidden">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Megaphone className="h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    <strong>Pengumuman baru ({newAnnAlert.priority}):</strong> {newAnnAlert.title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectStudentTab('announcements');
+                      setNewAnnAlert(null);
+                    }}
+                    className="rounded-md bg-[#143628] px-3 py-1.5 font-semibold text-white hover:bg-[#1D4A37]"
+                  >
+                    Buka Pengumuman
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Tutup pemberitahuan pengumuman"
+                    onClick={() => setNewAnnAlert(null)}
+                    className="rounded p-1 hover:bg-[#143628]/10"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {notifNotice && (
               <div className="rounded-md border border-[#DDE2DA] bg-white px-4 py-2.5 text-xs text-[#4D5B53] flex items-center gap-2 print:hidden">
                 <Bell className="h-4 w-4 shrink-0 text-[#143628]" />
@@ -830,62 +1035,98 @@ export function StudentDashboardView({
               </div>
             </section>
 
-            {/* Navigation Tabs — Data & Kuesioner sits strictly between Unggah Berkas and Hasil Pemeriksaan */}
-            <div className="flex items-center gap-1 p-1 bg-[#EFF2ED] rounded-md overflow-x-auto max-w-full print:hidden">
-              <button
-                type="button"
-                onClick={() => setTab('upload')}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded whitespace-nowrap shrink-0 ${
-                  tab === 'upload' ? 'bg-white text-[#143628] shadow-xs' : 'text-[#4D5B53] hover:text-[#17211C]'
-                }`}
-              >
-                <FileUp className="h-4 w-4 shrink-0" />
-                <span>Unggah Berkas</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('survey')}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded whitespace-nowrap shrink-0 ${
-                  tab === 'survey' ? 'bg-white text-[#143628] shadow-xs' : 'text-[#4D5B53] hover:text-[#17211C]'
-                }`}
-              >
-                <Database className="h-4 w-4 shrink-0" />
-                <span>Data & Kuesioner ({surveySubmissions.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTab('results');
-                  markAllSeen();
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded whitespace-nowrap shrink-0 ${
-                  tab === 'results' ? 'bg-white text-[#143628] shadow-xs' : 'text-[#4D5B53] hover:text-[#17211C]'
-                }`}
-              >
-                <ClipboardList className="h-4 w-4 shrink-0" />
-                <span>Hasil Pemeriksaan ({publishedAudits.length})</span>
-                {unreadCount > 0 && (
-                  <span className="ml-0.5 rounded-full bg-[#B45309] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('defense')}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded whitespace-nowrap shrink-0 ${
-                  tab === 'defense' ? 'bg-white text-[#143628] shadow-xs' : 'text-[#4D5B53] hover:text-[#17211C]'
-                }`}
-              >
-                {defenseAccessStatus === 'approved' ? (
-                  <GraduationCap className="h-4 w-4 shrink-0" />
-                ) : (
-                  <Lock className="h-3.5 w-3.5 shrink-0" />
-                )}
-                <span>Simulasi Sidang</span>
-              </button>
-            </div>
+            {/* Layout wrapper: horizontal tabs (botani), broadsheet underline strip (jurnal), vertical cockpit sidebar (studio) */}
+            <div className={isStudio ? 'grid grid-cols-1 lg:grid-cols-[224px_minmax(0,1fr)] gap-6 items-start' : 'space-y-6'}>
+              {isStudio ? (
+                <aside className="hidden lg:block sticky top-20 rounded-xl border border-[#243630] bg-[#121C19] p-2.5 space-y-1 print:hidden">
+                  <p className="px-3 pt-1.5 pb-2 text-[11px] font-medium text-[#88A096]">
+                    Navigasi Portal
+                  </p>
+                  {studentTabs.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectStudentTab(item.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors ${
+                          active
+                            ? 'bg-[#10B981]/20 text-[#34D399]'
+                            : 'text-[#B2C5BD] hover:bg-[#182521] hover:text-[#ECF3F0]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.badge && item.badge > 0 ? (
+                          <span className="rounded-full bg-[#B45309] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-white">
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </aside>
+              ) : isJurnal ? (
+                <nav
+                  aria-label="Navigasi lembar kerja"
+                  className="flex items-center gap-6 border-b border-[#D6CFC2] overflow-x-auto max-w-full print:hidden"
+                >
+                  {studentTabs.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectStudentTab(item.id)}
+                        className={`inline-flex items-center gap-1.5 border-b-2 -mb-[1px] py-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                          active
+                            ? 'border-[#7C2D12] text-[#7C2D12] font-semibold'
+                            : 'border-transparent text-[#4B4339] hover:text-[#181512]'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{item.label}</span>
+                        {item.badge && item.badge > 0 ? (
+                          <span className="font-mono text-[10px] font-semibold text-[#7C2D12]">
+                            ({item.badge})
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </nav>
+              ) : (
+                <div className="flex items-center gap-1 p-1 bg-[#EFF2ED] rounded-md overflow-x-auto max-w-full print:hidden">
+                  {studentTabs.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectStudentTab(item.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded whitespace-nowrap shrink-0 ${
+                          active ? 'bg-white text-[#143628] shadow-xs' : 'text-[#4D5B53] hover:text-[#17211C]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span>{item.label}</span>
+                        {item.badge && item.badge > 0 ? (
+                          <span className="ml-0.5 rounded-full bg-[#B45309] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-white">
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
+              <div className="min-w-0 space-y-6">
             {tab === 'upload' && (
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <form onSubmit={handleSubmitFile} className="xl:col-span-6 rounded-lg border border-[#DDE2DA] bg-white p-5 sm:p-6 space-y-4">
@@ -926,6 +1167,24 @@ export function StudentDashboardView({
                       <option value="Draft Bab IV-V">Draft Lengkap Bab I–V</option>
                       <option value="Siap Sidang">Pra-Sidang / Kompre</option>
                     </select>
+                  </div>
+
+                  <div
+                    role="note"
+                    className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] p-3.5 space-y-1.5 text-xs text-[#92400E]"
+                  >
+                    <div className="flex items-start gap-2 font-semibold">
+                      <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>Peringatan: Jangan Unggah Data Sensitif</span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed pl-6">
+                      Sebelum mengunggah naskah atau lampiran, pastikan berkas tidak memuat informasi pribadi maupun rahasia. Contoh yang <strong>tidak boleh</strong> diunggah:
+                    </p>
+                    <ul className="list-disc pl-10 space-y-0.5 text-[11px] leading-relaxed">
+                      {SENSITIVE_DATA_EXAMPLES.map((example, idx) => (
+                        <li key={idx}>{example}</li>
+                      ))}
+                    </ul>
                   </div>
 
                   <DocumentUploadDropzone
@@ -1008,6 +1267,16 @@ export function StudentDashboardView({
                     <p className="mt-1 text-xs text-[#6C7A72] leading-relaxed">
                       Kirim tabulasi data survei lapangan (CSV/TSV) dan/atau dokumen kuesioner (DOC/DOCX/PDF). Pemeriksaan awal kewajaran data dan kolom identitas sensitif dilakukan langsung di perangkat Anda sebelum dikirim ke dosen.
                     </p>
+                  </div>
+
+                  <div
+                    role="note"
+                    className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 flex items-start gap-2 text-[11px] leading-relaxed text-[#92400E]"
+                  >
+                    <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Keamanan Data:</strong> Jangan unggah NIK/KTP, no. HP, alamat rumah lengkap, koordinat persis, nomor rekening, kata sandi, atau nama lengkap responden tanpa kode anonim (mis. <span className="font-mono">R01</span>, <span className="font-mono">R02</span>).
+                    </span>
                   </div>
 
                   {surveyError && (
@@ -1771,9 +2040,102 @@ export function StudentDashboardView({
                 </div>
               </div>
             )}
+
+            {tab === 'announcements' && (
+              <section className="rounded-lg border border-[#DDE2DA] bg-white overflow-hidden">
+                <div className="border-b border-[#DDE2DA] px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl font-semibold text-[#17211C]">
+                      Pengumuman dari Dosen Pembimbing
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#6C7A72]">
+                      Informasi jadwal bimbingan, tenggat revisi, dan pemberitahuan penting lainnya.
+                    </p>
+                  </div>
+                  <Megaphone className="h-5 w-5 text-[#143628] shrink-0" />
+                </div>
+
+                {announcements.length === 0 ? (
+                  <div className="px-6 py-14 text-center space-y-1.5">
+                    <p className="font-display text-base font-semibold text-[#17211C]">
+                      Belum Ada Pengumuman
+                    </p>
+                    <p className="text-xs text-[#6C7A72]">
+                      Saat dosen pembimbing mengirim pengumuman baru, informasinya akan muncul langsung di halaman ini.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#EEF1EC]">
+                    {announcements.map((item) => {
+                      const isDirect = item.targetAudience === 'student';
+                      return (
+                        <article key={item.id} className="p-5 sm:p-6 space-y-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#6C7A72]">
+                            <span className={announcementPriorityClass(item.priority)}>
+                              {item.priority}
+                            </span>
+                            <span>·</span>
+                            <span>{item.category}</span>
+                            <span>·</span>
+                            <span>{isDirect ? 'Khusus untuk Anda' : 'Semua Mahasiswa'}</span>
+                            <span>·</span>
+                            <span className="font-mono">
+                              {new Date(item.createdAtIso).toLocaleDateString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </span>
+                          </div>
+                          <h3 className="font-display text-lg font-semibold text-[#17211C] break-words">
+                            {item.title}
+                          </h3>
+                          <p className="text-sm leading-relaxed text-[#4D5B53] whitespace-pre-line break-words">
+                            {item.body}
+                          </p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+              </div>
+            </div>
           </div>
         )}
       </main>
+
+      {/* Floating mobile bottom quick-nav bar for Studio Malam theme */}
+      {studentProfile && isStudio && (
+        <nav
+          aria-label="Navigasi cepat portal mahasiswa"
+          className="lg:hidden fixed bottom-3 left-3 right-3 z-40 flex items-center justify-around rounded-2xl border border-[#243630] bg-[#0F1815]/95 backdrop-blur-md px-1.5 py-2 shadow-2xl print:hidden"
+        >
+          {studentTabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectStudentTab(item.id)}
+                className={`relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-medium transition-colors ${
+                  active ? 'bg-[#10B981]/20 text-[#34D399]' : 'text-[#88A096]'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.shortLabel}</span>
+                {item.badge && item.badge > 0 ? (
+                  <span className="absolute top-0.5 right-1 min-w-[14px] h-3.5 rounded-full bg-[#B45309] px-1 font-mono text-[9px] font-semibold leading-[14px] text-white text-center">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Edit Profile Modal */}
       {editOpen && studentProfile && (

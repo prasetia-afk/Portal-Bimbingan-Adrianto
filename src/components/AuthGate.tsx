@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { User } from 'firebase/auth';
 import { GraduationCap, LogIn, LogOut, ShieldCheck } from 'lucide-react';
-import { PRIMARY_ADMIN_EMAIL } from '../utils/auth';
+import type { AppTheme } from '../types/agribusiness';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 interface AuthGateProps {
   user: User | null;
@@ -12,6 +13,8 @@ interface AuthGateProps {
   onSignIn: (portal: 'admin' | 'student') => void;
   onSignOut: () => void;
   deniedAdminEmail?: string | null;
+  theme?: AppTheme;
+  onSelectTheme?: (theme: AppTheme) => void;
 }
 
 export function AuthGate({
@@ -23,48 +26,86 @@ export function AuthGate({
   onSignIn,
   onSignOut,
   deniedAdminEmail,
+  theme = 'botani',
+  onSelectTheme,
 }: AuthGateProps) {
   const [hovered, setHovered] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#F6F7F4] text-[#17211C] flex flex-col">
-      <header className="border-b border-[#DDE2DA] bg-white/90 px-6 h-14 flex items-center justify-between">
-        <div className="font-display text-lg font-semibold tracking-tight text-[#143628]">
-          Sistem Bimbingan Agribisnis
+      <header className="border-b border-[#DDE2DA] bg-white/90 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src="/logo.png"
+            alt="Logo Sistem Bimbingan Agribisnis"
+            referrerPolicy="no-referrer"
+            className="h-8 w-8 rounded-lg object-cover border border-black/10 shrink-0"
+          />
+          <div className="font-display text-lg font-semibold tracking-tight text-[#143628] truncate">
+            Sistem Bimbingan Agribisnis
+          </div>
         </div>
-        <span className="text-xs text-[#6C7A72] hidden sm:inline">
-          Prodi Ekonomi Pertanian & Agribisnis
-        </span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="text-xs text-[#6C7A72] hidden md:inline">
+            Prodi Ekonomi Pertanian & Agribisnis
+          </span>
+          {onSelectTheme && (
+            <ThemeSwitcher
+              theme={theme}
+              onSelectTheme={onSelectTheme}
+              variant={theme === 'studio' ? 'dark' : theme === 'jurnal' ? 'editorial' : 'light'}
+            />
+          )}
+        </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-[960px] grid grid-cols-1 md:grid-cols-12 border border-[#DDE2DA] bg-white rounded-xl overflow-hidden shadow-xs">
-          {/* Left archival panel */}
-          <div className="md:col-span-5 bg-[#143628] text-[#ECF2EE] p-7 sm:p-9 flex flex-col justify-between gap-8">
+        <div
+          className={`w-full overflow-hidden border border-[#DDE2DA] bg-white shadow-xs ${
+            theme === 'jurnal'
+              ? 'max-w-[680px] rounded-xs flex flex-col'
+              : theme === 'studio'
+                ? 'max-w-[920px] grid grid-cols-1 md:grid-cols-12 rounded-2xl'
+                : 'max-w-[960px] grid grid-cols-1 md:grid-cols-12 rounded-xl'
+          }`}
+        >
+          {/* Archival / Masthead panel */}
+          <div
+            className={`studio-hero-panel bg-[#143628] text-[#ECF2EE] flex flex-col justify-between ${
+              theme === 'jurnal'
+                ? 'p-7 sm:p-8 gap-4 border-b border-[#D6CFC2]'
+                : 'md:col-span-5 p-7 sm:p-9 gap-8'
+            }`}
+          >
             <div>
-              <p className="text-[11px] font-mono tracking-wide text-[#9BB7A8] uppercase">
+              <img
+                src="/logo.png"
+                alt="Emblem Akademik Agribisnis"
+                referrerPolicy="no-referrer"
+                className="h-12 w-12 rounded-xl object-cover border border-white/20 mb-4 shadow-xs"
+              />
+              <p className="text-[11px] font-mono tracking-wide text-[#E2E8E4]/80 uppercase">
                 Portal Akademik
               </p>
-              <h1 className="mt-3 font-display text-3xl font-semibold leading-tight text-white">
+              <h1
+                className={`mt-2.5 font-display font-semibold leading-tight text-white ${
+                  theme === 'jurnal' ? 'text-3xl sm:text-4xl' : 'text-3xl'
+                }`}
+              >
                 {selectedPortal === 'admin'
                   ? 'Ruang Kerja Adrianto'
                   : 'Portal Mahasiswa Bimbingan'}
               </h1>
-              <p className="mt-3 text-sm leading-relaxed text-[#C2D1C8]">
+              <p className="mt-3 text-sm leading-relaxed text-[#E2ECE6]">
                 {selectedPortal === 'admin'
                   ? 'Akses khusus guna mengelola bimbingan skripsi, telaah manuskrip, dan evaluasi penelitian.'
                   : 'Daftarkan data tugas akhir Anda, unggah draf skripsi dalam format DOC atau PDF, lihat lembar pemeriksaan lengkap dari dosen, dan berlatih simulasi sidang mandiri.'}
               </p>
             </div>
 
-            <div className="border-t border-white/15 pt-4 space-y-1 text-xs text-[#A8BCB1]">
+            <div className="border-t border-white/15 pt-4 space-y-1 text-xs text-[#E2ECE6]/85">
               {selectedPortal === 'admin' ? (
-                <>
-                  <p className="text-white font-medium">Akses Terbatas · Akun Utama</p>
-                  <p className="font-mono text-[11px] text-[#C2D1C8] break-words">
-                    {PRIMARY_ADMIN_EMAIL}
-                  </p>
-                </>
+                <p className="text-white font-medium">Akses Terbatas</p>
               ) : (
                 <>
                   <p className="text-white font-medium">Tahapan Mahasiswa</p>
@@ -74,8 +115,12 @@ export function AuthGate({
             </div>
           </div>
 
-          {/* Right auth controls */}
-          <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-center space-y-6">
+          {/* Auth controls */}
+          <div
+            className={`p-7 sm:p-10 flex flex-col justify-center space-y-6 ${
+              theme === 'jurnal' ? '' : 'md:col-span-7'
+            }`}
+          >
             <div>
               <p className="text-xs font-medium text-[#6C7A72]">Pilih Portal Masuk</p>
               <div className="mt-2 grid grid-cols-2 gap-2 p-1 bg-[#EFF2ED] rounded-lg">

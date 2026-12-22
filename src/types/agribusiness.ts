@@ -43,6 +43,7 @@ export type AppView =
   | 'forensics'
   | 'curriculum'
   | 'files'
+  | 'announcements'
   | 'adminAccess';
 
 export const ANALYSIS_SOFTWARE_OPTIONS = [
@@ -358,3 +359,32 @@ export interface StudentSurveySubmissionRecord {
   riskLevel: RiskLevel;
   createdAtIso: string;
 }
+
+export type AnnouncementCategory =
+  | 'Umum'
+  | 'Jadwal Bimbingan'
+  | 'Tenggat Revisi'
+  | 'Seminar / Sidang';
+
+export type AnnouncementPriority = 'Normal' | 'Penting' | 'Mendesak';
+
+export type AnnouncementAudience = 'all' | 'student';
+
+export interface AnnouncementRecord {
+  id: string;
+  ownerId: string;
+  title: string;
+  body: string;
+  category: AnnouncementCategory;
+  priority: AnnouncementPriority;
+  targetAudience: AnnouncementAudience;
+  targetStudentId?: string;
+  targetStudentUid?: string;
+  targetStudentEmail?: string;
+  targetStudentName?: string;
+  createdByEmail: string;
+  createdAtIso: string;
+}
+
+export type AppTheme = 'botani' | 'jurnal' | 'studio';
+

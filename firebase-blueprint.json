@@ -259,6 +259,26 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "datasetLabel", "commodity", "rowCount", "riskLevel", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Lecturer announcement broadcast to all students or a targeted student portal.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 3000 },
+        "category": { "type": "string", "enum": ["Umum", "Jadwal Bimbingan", "Tenggat Revisi", "Seminar / Sidang"] },
+        "priority": { "type": "string", "enum": ["Normal", "Penting", "Mendesak"] },
+        "targetAudience": { "type": "string", "enum": ["all", "student"] },
+        "targetStudentId": { "type": "string", "maxLength": 128 },
+        "targetStudentUid": { "type": "string", "maxLength": 128 },
+        "targetStudentEmail": { "type": "string", "maxLength": 160 },
+        "targetStudentName": { "type": "string", "maxLength": 120 },
+        "createdByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "body", "category", "priority", "targetAudience", "createdByEmail", "createdAt"]
     }
   },
   "firestore": {
@@ -309,6 +329,10 @@
     "/forensicReports/{reportId}": {
       "schema": { "$ref": "#/entities/ForensicReport" },
       "description": "Field survey forensic audit summaries (admin only)."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Lecturer announcements visible to targeted students or all students."
     }
   }
 }

@@ -1,9 +1,10 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-display: "Fraunces", "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-canvas: #F6F7F4;
   --color-surface: #FFFFFF;
@@ -30,12 +31,251 @@
   body {
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   h1, h2, .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
   }
+}
+
+/* =====================================================================
+   TEMA 2: JURNAL EDITORIAL (Ivory Broadsheet · Carbon Ink · Oxblood)
+   ===================================================================== */
+[data-theme="jurnal"] {
+  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --color-canvas: #FBF8F2;
+  --color-surface: #FFFDF9;
+  --color-surface-muted: #F2ECE1;
+  --color-border-hairline: #D6CFC2;
+  --color-border-strong: #B8AE9E;
+  --color-ink: #181512;
+  --color-ink-secondary: #4B4339;
+  --color-ink-muted: #6F6558;
+  --color-forest: #7C2D12;
+  --color-forest-hover: #5C200C;
+  --color-forest-soft: #F4E9E3;
+  --color-forest-border: #DFC3B5;
+  color-scheme: light;
+}
+
+[data-theme="jurnal"] .bg-\[\#F6F7F4\],
+[data-theme="jurnal"] .bg-\[\#F6F7F4\]\/95 {
+  background-color: #FBF8F2;
+}
+[data-theme="jurnal"] .bg-white,
+[data-theme="jurnal"] .bg-white\/90 {
+  background-color: #FFFDF9;
+}
+[data-theme="jurnal"] .bg-\[\#FAFBFA\],
+[data-theme="jurnal"] .bg-\[\#FCFCFB\],
+[data-theme="jurnal"] .bg-\[\#F9FAF8\] {
+  background-color: #F6F1E7;
+}
+[data-theme="jurnal"] .bg-\[\#EFF2ED\],
+[data-theme="jurnal"] .bg-\[\#E8ECE6\] {
+  background-color: #F1EAE0;
+}
+[data-theme="jurnal"] .bg-\[\#E8F0EB\],
+[data-theme="jurnal"] .bg-\[\#DCE7DF\] {
+  background-color: #F4E9E3;
+}
+[data-theme="jurnal"] .bg-\[\#143628\] {
+  background-color: #7C2D12;
+}
+[data-theme="jurnal"] .hover\:bg-\[\#1D4A37\]:hover {
+  background-color: #5C200C;
+}
+[data-theme="jurnal"] .hover\:bg-\[\#EFF2ED\]:hover,
+[data-theme="jurnal"] .hover\:bg-\[\#F9FAF8\]:hover,
+[data-theme="jurnal"] .hover\:bg-\[\#F6F7F4\]:hover {
+  background-color: #F2ECE1;
+}
+[data-theme="jurnal"] .border-\[\#DDE2DA\],
+[data-theme="jurnal"] .border-\[\#EEF1EC\],
+[data-theme="jurnal"] .divide-\[\#EEF1EC\] > :not(:first-child) {
+  border-color: #D6CFC2;
+}
+[data-theme="jurnal"] .border-\[\#C5CEC2\],
+[data-theme="jurnal"] .border-\[\#AEB8AA\] {
+  border-color: #B8AE9E;
+}
+[data-theme="jurnal"] .border-\[\#143628\],
+[data-theme="jurnal"] .focus\:border-\[\#143628\]:focus {
+  border-color: #7C2D12;
+}
+[data-theme="jurnal"] .text-\[\#17211C\] {
+  color: #181512;
+}
+[data-theme="jurnal"] .text-\[\#4D5B53\],
+[data-theme="jurnal"] .text-\[\#526058\] {
+  color: #4B4339;
+}
+[data-theme="jurnal"] .text-\[\#6C7A72\] {
+  color: #6F6558;
+}
+[data-theme="jurnal"] .text-\[\#143628\] {
+  color: #7C2D12;
+}
+[data-theme="jurnal"] .hover\:text-\[\#1D4A37\]:hover {
+  color: #5C200C;
+}
+[data-theme="jurnal"] .rounded-xl,
+[data-theme="jurnal"] .rounded-lg,
+[data-theme="jurnal"] .rounded-md {
+  border-radius: 2px;
+}
+
+/* =====================================================================
+   TEMA 3: STUDIO MALAM (True Dark Mode · Obsidian Slate · Mint Accent)
+   ===================================================================== */
+[data-theme="studio"] {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-canvas: #0B1210;
+  --color-surface: #121C19;
+  --color-surface-muted: #182521;
+  --color-border-hairline: #243630;
+  --color-border-strong: #324A42;
+  --color-ink: #ECF3F0;
+  --color-ink-secondary: #B2C5BD;
+  --color-ink-muted: #88A096;
+  --color-forest: #059669;
+  --color-forest-hover: #047857;
+  --color-forest-soft: rgba(16, 185, 129, 0.14);
+  --color-forest-border: rgba(52, 211, 153, 0.35);
+  color-scheme: dark;
+}
+
+[data-theme="studio"] body {
+  background-color: #0B1210;
+  color: #ECF3F0;
+}
+[data-theme="studio"] .bg-\[\#F6F7F4\],
+[data-theme="studio"] .bg-\[\#F6F7F4\]\/95 {
+  background-color: #0B1210;
+}
+[data-theme="studio"] .bg-white,
+[data-theme="studio"] .bg-white\/90 {
+  background-color: #121C19;
+}
+[data-theme="studio"] .bg-\[\#FAFBFA\],
+[data-theme="studio"] .bg-\[\#FCFCFB\],
+[data-theme="studio"] .bg-\[\#F9FAF8\] {
+  background-color: #0F1815;
+}
+[data-theme="studio"] .bg-\[\#EFF2ED\],
+[data-theme="studio"] .bg-\[\#E8ECE6\] {
+  background-color: #182521;
+}
+[data-theme="studio"] .bg-\[\#E8F0EB\],
+[data-theme="studio"] .bg-\[\#DCE7DF\] {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+[data-theme="studio"] .bg-\[\#143628\] {
+  background-color: #059669;
+}
+[data-theme="studio"] .hover\:bg-\[\#1D4A37\]:hover {
+  background-color: #047857;
+}
+[data-theme="studio"] .hover\:bg-\[\#EFF2ED\]:hover,
+[data-theme="studio"] .hover\:bg-\[\#F9FAF8\]:hover,
+[data-theme="studio"] .hover\:bg-\[\#F6F7F4\]:hover,
+[data-theme="studio"] .hover\:bg-\[\#E8ECE6\]:hover {
+  background-color: #1D2D28;
+}
+[data-theme="studio"] .border-\[\#DDE2DA\],
+[data-theme="studio"] .border-\[\#EEF1EC\],
+[data-theme="studio"] .divide-\[\#EEF1EC\] > :not(:first-child) {
+  border-color: #243630;
+}
+[data-theme="studio"] .border-\[\#C5CEC2\],
+[data-theme="studio"] .border-\[\#AEB8AA\] {
+  border-color: #324A42;
+}
+[data-theme="studio"] .border-\[\#143628\],
+[data-theme="studio"] .focus\:border-\[\#143628\]:focus {
+  border-color: #34D399;
+}
+[data-theme="studio"] .text-\[\#17211C\] {
+  color: #ECF3F0;
+}
+[data-theme="studio"] .text-\[\#4D5B53\],
+[data-theme="studio"] .text-\[\#526058\] {
+  color: #B2C5BD;
+}
+[data-theme="studio"] .text-\[\#6C7A72\] {
+  color: #88A096;
+}
+[data-theme="studio"] .text-\[\#143628\] {
+  color: #34D399;
+}
+[data-theme="studio"] .hover\:text-\[\#1D4A37\]:hover {
+  color: #6EE7B7;
+}
+/* Status surface adaptation in dark mode */
+[data-theme="studio"] .bg-\[\#FEF2F2\] {
+  background-color: rgba(185, 28, 28, 0.16);
+}
+[data-theme="studio"] .border-\[\#FECACA\] {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+[data-theme="studio"] .text-\[\#991B1B\],
+[data-theme="studio"] .text-\[\#B91C1C\] {
+  color: #FCA5A5;
+}
+[data-theme="studio"] .bg-\[\#F0FDF4\] {
+  background-color: rgba(21, 128, 61, 0.18);
+}
+[data-theme="studio"] .border-\[\#BBF7D0\] {
+  border-color: rgba(74, 222, 128, 0.32);
+}
+[data-theme="studio"] .text-\[\#166534\],
+[data-theme="studio"] .text-\[\#15803D\] {
+  color: #86EFAC;
+}
+[data-theme="studio"] .bg-\[\#FFFBEB\] {
+  background-color: rgba(180, 83, 9, 0.18);
+}
+[data-theme="studio"] .border-\[\#FDE68A\] {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+[data-theme="studio"] .text-\[\#92400E\],
+[data-theme="studio"] .text-\[\#78350F\],
+[data-theme="studio"] .text-\[\#B45309\] {
+  color: #FCD34D;
+}
+[data-theme="studio"] input,
+[data-theme="studio"] select,
+[data-theme="studio"] textarea {
+  background-color: #0F1815;
+  color: #ECF3F0;
+}
+[data-theme="studio"] input::placeholder,
+[data-theme="studio"] textarea::placeholder {
+  color: #6B8279;
+}
+/* Ensure primary dark-mode buttons that use bg-white keep high contrast */
+[data-theme="studio"] .bg-white.text-\[\#143628\] {
+  background-color: #1F352E;
+  color: #6EE7B7;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.28);
+}
+[data-theme="studio"] .studio-hero-panel {
+  background-color: #0F261F;
+  border-right: 1px solid #243630;
+}
+[data-theme="studio"] header.bg-\[\#143628\] {
+  background-color: #0F1A16;
+  border-color: #243630;
+}
+[data-theme="studio"] header.bg-\[\#143628\] .bg-white {
+  background-color: #182521;
+  color: #ECF3F0;
+}
+[data-theme="studio"] .rounded-lg,
+[data-theme="studio"] .rounded-xl {
+  border-radius: 14px;
 }
 
 .tabular-nums {
@@ -59,6 +299,14 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #AEB8AA;
+}
+
+[data-theme="studio"] ::-webkit-scrollbar-thumb {
+  background: #2C433B;
+}
+
+[data-theme="studio"] ::-webkit-scrollbar-thumb:hover {
+  background: #3B5A4F;
 }
 
 @media (prefers-reduced-motion: reduce) {

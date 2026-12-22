@@ -9,6 +9,7 @@ import {
   testFirestoreConnection,
 } from './lib/firebase';
 import {
+  deleteAnnouncementCloud,
   deletePublishedAuditCloud,
   deleteStudentDefenseLogCloud,
   deleteStudentSubmissionCloud,
@@ -20,6 +21,7 @@ import {
   registerStudentSelfCloud,
   requestDefenseAccessCloud,
   reviewDefenseAccessCloud,
+  saveAnnouncementCloud,
   saveAuditCloud,
   saveBackupAdminsCloud,
   saveDefenseSessionCloud,
@@ -32,12 +34,17 @@ import {
   saveStudentToCloud,
   saveWeeklyLogCloud,
   seedDemoCohortToCloud,
+  subscribeAnnouncementsForStudent,
   subscribePublishedAuditsForStudent,
   updateStudentProfileSelfCloud,
   updateStudentProgressCloud,
   type DefenseEvidencePayload,
 } from './lib/firestoreRepo';
 import type {
+  AnnouncementAudience,
+  AnnouncementCategory,
+  AnnouncementPriority,
+  AnnouncementRecord,
   AppAdminConfig,
   AppView,
   Concentration,
@@ -74,9 +81,12 @@ import { SparringView } from './components/SparringView';
 import { ForensicsView } from './components/ForensicsView';
 import { CurriculumView } from './components/CurriculumView';
 import { FileManagerView } from './components/FileManagerView';
+import { AnnouncementsView } from './components/AnnouncementsView';
 import { AdminAccessView } from './components/AdminAccessView';
 import { StudentDashboardView } from './components/StudentDashboardView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { ThemeSwitcher } from './components/ThemeSwitcher';
+import { useAppTheme } from './hooks/useAppTheme';
 
 const VIEW_LABELS: Record<AppView, string> = {
   overview: 'Progres Mingguan',
@@ -86,6 +96,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   sparring: 'Diskusi Ilmiah',
   forensics: 'Forensik Data',
   curriculum: 'Kurikulum & Hibah',
+  announcements: 'Pengumuman',
   files: 'Manajemen Berkas',
   adminAccess: 'Akses Admin',
 };
@@ -95,6 +106,7 @@ function makeId(prefix: string): string {
 }
 
 function AgriProfApp() {
+  const { theme, setTheme } = useAppTheme();
   const [activeView, setActiveView] = useState<AppView>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -127,6 +139,7 @@ function AgriProfApp() {
   const [studentSurveySubmissions, setStudentSurveySubmissions] = useState<
     StudentSurveySubmissionRecord[]
   >([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementRecord[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [incomingAuditDraft, setIncomingAuditDraft] = useState<{
     studentId: string;
@@ -143,6 +156,7 @@ function AgriProfApp() {
   );
   const [myPublishedAudits, setMyPublishedAudits] = useState<PublishedAuditRecord[]>([]);
   const [myDefenseLogs, setMyDefenseLogs] = useState<StudentDefenseLogRecord[]>([]);
+  const [myAnnouncements, setMyAnnouncements] = useState<AnnouncementRecord[]>([]);
 
   // Startup connection check & Auth listener
   useEffect(() => {
@@ -169,6 +183,8 @@ function AgriProfApp() {
         setPublishedAudits([]);
         setStudentDefenseLogs([]);
         setStudentSurveySubmissions([]);
+        setAnnouncements([]);
+        setMyAnnouncements([]);
         setSyncNotice(null);
       }
     });
@@ -212,6 +228,7 @@ function AgriProfApp() {
           setPublishedAudits(data.publishedAudits);
           setStudentDefenseLogs(data.studentDefenseLogs);
           setStudentSurveySubmissions(data.studentSurveySubmissions);
+          setAnnouncements(data.announcements);
           setSyncNotice(null);
         } else {
           setUserRole('student');
@@ -242,14 +259,24 @@ function AgriProfApp() {
   // Real-time listener for student published evaluations so notifications trigger live
   useEffect(() => {
     if (!user || userRole !== 'student') return;
-    const unsubscribe = subscribePublishedAuditsForStudent(
+    const unsubAudits = subscribePublishedAuditsForStudent(
       user.uid,
       user.email,
       (auditsList) => {
         setMyPublishedAudits(auditsList);
       }
     );
-    return unsubscribe;
+    const unsubAnnouncements = subscribeAnnouncementsForStudent(
+      user.uid,
+      user.email,
+      (items) => {
+        setMyAnnouncements(items);
+      }
+    );
+    return () => {
+      unsubAudits();
+      unsubAnnouncements();
+    };
   }, [user, userRole]);
 
   const overdueCount = useMemo(
@@ -541,6 +568,44 @@ function AgriProfApp() {
     setStudentDefenseLogs((prev) => prev.filter((item) => item.id !== id));
   }
 
+  async function handleCreateAnnouncement(payload: {
+    title: string;
+    body: string;
+    category: AnnouncementCategory;
+    priority: AnnouncementPriority;
+    targetAudience: AnnouncementAudience;
+    targetStudentId?: string;
+    targetStudentUid?: string;
+    targetStudentEmail?: string;
+    targetStudentName?: string;
+  }) {
+    if (!user || userRole !== 'admin') return;
+    const now = new Date().toISOString();
+    const record: AnnouncementRecord = {
+      id: makeId('ann'),
+      ownerId: user.uid,
+      title: payload.title,
+      body: payload.body,
+      category: payload.category,
+      priority: payload.priority,
+      targetAudience: payload.targetAudience,
+      targetStudentId: payload.targetStudentId,
+      targetStudentUid: payload.targetStudentUid,
+      targetStudentEmail: payload.targetStudentEmail,
+      targetStudentName: payload.targetStudentName,
+      createdByEmail: normalizeEmail(user.email),
+      createdAtIso: now,
+    };
+    await saveAnnouncementCloud(record);
+    setAnnouncements((prev) => [record, ...prev]);
+  }
+
+  async function handleDeleteAnnouncement(id: string) {
+    if (!user || userRole !== 'admin') return;
+    await deleteAnnouncementCloud(id);
+    setAnnouncements((prev) => prev.filter((item) => item.id !== id));
+  }
+
   function handleOpenSubmissionInAudit(submission: StudentSubmissionRecord) {
     const matchedStudent = students.find(
       (s) => s.id === submission.studentId || s.nim === submission.nim
@@ -784,6 +849,8 @@ function AgriProfApp() {
           onSelectPortal={setSelectedPortal}
           onSignIn={handleSignIn}
           onSignOut={handleSignOut}
+          theme={theme}
+          onSelectTheme={setTheme}
         />
       </>
     );
@@ -803,6 +870,8 @@ function AgriProfApp() {
           onSignIn={handleSignIn}
           onSignOut={handleSignOut}
           deniedAdminEmail={normalizeEmail(user.email)}
+          theme={theme}
+          onSelectTheme={setTheme}
         />
       </>
     );
@@ -857,6 +926,19 @@ function AgriProfApp() {
                   ? filterStudentRecords(studentDefenseLogs, previewTargetStudent)
                   : myDefenseLogs
               }
+              announcements={
+                isAdminPreview
+                  ? announcements.filter(
+                      (a) =>
+                        a.targetAudience === 'all' ||
+                        (previewTargetStudent && a.targetStudentId === previewTargetStudent.id) ||
+                        (previewTargetStudent?.studentEmail &&
+                          a.targetStudentEmail === normalizeEmail(previewTargetStudent.studentEmail))
+                    )
+                  : myAnnouncements
+              }
+              theme={theme}
+              onSelectTheme={setTheme}
               onRegisterStudent={handleStudentSelfRegister}
               onUpdateProfile={handleStudentUpdateProfile}
               onRequestDefenseAccess={handleStudentRequestDefenseAccess}
@@ -872,60 +954,75 @@ function AgriProfApp() {
   }
 
   // Full Admin Console (locked to primary admin + backup admin emails)
+  const isJurnal = theme === 'jurnal';
+  const isStudio = theme === 'studio';
+
   return (
     <>
       <OfflineIndicator />
-      <div className="min-h-screen flex bg-[#F6F7F4] text-[#17211C]">
+      <div
+        className={`min-h-screen bg-[#F6F7F4] text-[#17211C] ${
+          isJurnal ? 'flex flex-col' : 'flex'
+        }`}
+      >
         <Sidebar
           activeView={activeView}
           onSelectView={setActiveView}
           overdueCount={overdueCount}
           pendingDefenseCount={pendingDefenseCount}
           totalFilesCount={totalFilesCount}
+          announcementCount={announcements.length}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
+          onOpenMobile={() => setMobileMenuOpen(true)}
           user={user}
           authBusy={authBusy}
           onSignIn={handleSignIn}
           onSignOut={handleSignOut}
+          theme={theme}
+          onSelectTheme={setTheme}
+          onOpenStudentPreview={() => setAdminPreviewStudent(true)}
         />
 
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-4 border-b border-[#DDE2DA] bg-[#F6F7F4]/95 backdrop-blur-xs px-3 sm:px-8 h-14">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Buka menu navigasi"
-                className="lg:hidden rounded-md p-1.5 text-[#17211C] hover:bg-[#E8ECE6] shrink-0"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div className="flex items-center gap-1.5 sm:gap-2 text-xs text-[#6C7A72] min-w-0">
-                <span className="font-medium text-[#17211C] whitespace-nowrap hidden sm:inline">
-                  AgriProf Co-Pilot
-                </span>
-                <span aria-hidden="true" className="text-[#CBD3C9] hidden sm:inline">/</span>
-                <span className="font-medium sm:font-normal text-[#17211C] sm:text-[#6C7A72] truncate">
-                  {VIEW_LABELS[activeView]}
-                </span>
+          {!isJurnal && (
+            <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-4 border-b border-[#DDE2DA] bg-[#F6F7F4]/95 backdrop-blur-xs px-3 sm:px-8 h-14">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Buka menu navigasi"
+                  className="lg:hidden rounded-md p-1.5 text-[#17211C] hover:bg-[#E8ECE6] shrink-0"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                <div className="flex items-center gap-1.5 sm:gap-2 text-xs text-[#6C7A72] min-w-0">
+                  <span className="font-medium text-[#17211C] whitespace-nowrap hidden sm:inline">
+                    AgriProf Co-Pilot
+                  </span>
+                  <span aria-hidden="true" className="text-[#CBD3C9] hidden sm:inline">/</span>
+                  <span className="font-medium sm:font-normal text-[#17211C] sm:text-[#6C7A72] truncate">
+                    {VIEW_LABELS[activeView]}
+                  </span>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <PWAInstallButton variant="light" />
-              <button
-                type="button"
-                onClick={() => setAdminPreviewStudent(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#C5CEC2] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#17211C] hover:bg-[#EFF2ED] whitespace-nowrap"
-              >
-                <Eye className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">Portal Mahasiswa</span>
-              </button>
-              <div className="hidden lg:block text-xs text-[#6C7A72] whitespace-nowrap">
-                Konsol Admin Dosen
+              <div className="flex items-center gap-2 shrink-0">
+                <ThemeSwitcher theme={theme} onSelectTheme={setTheme} variant="light" />
+                <PWAInstallButton variant="light" />
+                <button
+                  type="button"
+                  onClick={() => setAdminPreviewStudent(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#C5CEC2] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#17211C] hover:bg-[#EFF2ED] whitespace-nowrap"
+                >
+                  <Eye className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Portal Mahasiswa</span>
+                </button>
+                <div className="hidden lg:block text-xs text-[#6C7A72] whitespace-nowrap">
+                  Konsol Admin Dosen
+                </div>
               </div>
-            </div>
-          </header>
+            </header>
+          )}
 
           {syncNotice && (
             <div className="border-b border-[#DDE2DA] bg-[#EFF2ED] px-4 sm:px-8 py-2 text-xs text-[#4D5B53]">
@@ -933,7 +1030,15 @@ function AgriProfApp() {
             </div>
           )}
 
-          <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 py-6 sm:py-9">
+          <main
+            className={`flex-1 w-full mx-auto px-4 sm:px-8 py-6 sm:py-9 ${
+              isStudio
+                ? 'max-w-[1440px] pb-24 lg:pb-12'
+                : isJurnal
+                  ? 'max-w-[1160px]'
+                  : 'max-w-[1280px]'
+            }`}
+          >
             {activeView === 'overview' && (
               <OverviewView
                 students={students}
@@ -1003,6 +1108,15 @@ function AgriProfApp() {
             )}
 
             {activeView === 'curriculum' && <CurriculumView />}
+
+            {activeView === 'announcements' && (
+              <AnnouncementsView
+                students={students}
+                announcements={announcements}
+                onCreateAnnouncement={handleCreateAnnouncement}
+                onDeleteAnnouncement={handleDeleteAnnouncement}
+              />
+            )}
 
             {activeView === 'files' && (
               <FileManagerView
